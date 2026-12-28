@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>five_bars_dynamixel</name>
+  <version>0.1.0</version>
+  <description>Conversion entre les angles du modèle (q1, q4 en radians) et les positions des moteurs Dynamixel AX-12A.</description>
+  <maintainer email="todo@example.com">Ilian</maintainer>
+  <license>Apache-2.0</license>
+
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>python3-yaml</test_depend>
+  <test_depend>ament_index_python</test_depend>
+  <test_depend>five_bars_description</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
