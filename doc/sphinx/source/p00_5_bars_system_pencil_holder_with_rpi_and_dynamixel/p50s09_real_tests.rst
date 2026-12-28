@@ -13,6 +13,14 @@ Préparation : Raspberry Pi et contrôle
 Rôle du Raspberry Pi 5
 ======================
 
+.. figure:: resources/img/raspberry_pi_5.jpg
+   :align: center
+   :width: 50%
+   :alt: Carte Raspberry Pi 5
+
+   Raspberry Pi 5. Photo : `SimonWaldherr <https://commons.wikimedia.org/wiki/File:Raspberry_Pi_5_Board.jpg>`_,
+   licence `CC BY-SA 4.0 <https://creativecommons.org/licenses/by-sa/4.0>`_, via Wikimedia Commons.
+
 Le Raspberry Pi 5 est l'ordinateur du robot : il exécute Ubuntu et ROS2 Jazzy
 (voir :doc:`Installation d'Ubuntu </p01_rpi_ubuntu_as_a_ros2_robotic_platform/p51s01_installation_of_ubuntu>`).
 Il fait tourner les mêmes nœuds qu'en simulation. Seule la dernière étape change : les angles sont envoyés
@@ -21,12 +29,12 @@ aux moteurs au lieu du simulateur MuJoCo.
 Du point demandé au moteur
 ==========================
 
-.. code-block:: text
+.. figure:: resources/img/schema_chaine_commande.svg
+   :align: center
+   :width: 100%
+   :alt: Trajet d'une commande, de la position du stylo aux moteurs
 
-   position du stylo (x, y)
-      └─► nœud five_bars_control : modèle inverse, vérification des limites ─► angles q1, q4 (radians)
-             └─► conversion : angle ─► position du moteur (0 à 1023)
-                    └─► carte de commande ─► moteurs AX-12A
+   Trajet d'une commande, de la position du stylo aux moteurs
 
 Le nœud de contrôle est décrit dans la page :ref:`five_bars_ros2_package`.
 Le pilote qui envoie les positions aux moteurs n'existe pas encore dans le dépôt : la conversion des angles,
@@ -42,6 +50,13 @@ Conversion des angles
 Le modèle utilise des angles en radians, mesurés par rapport à l'axe x0.
 Un moteur AX-12A reçoit une **position entière de 0 à 1023**, qui couvre **300°**,
 soit environ 0,29° par pas (voir :ref:`five_bars_hardware`).
+
+.. figure:: resources/img/schema_conversion_ax12.svg
+   :align: center
+   :width: 70%
+   :alt: Course d'un moteur AX-12A : positions 0 à 1023 pour 300°
+
+   Course d'un moteur AX-12A : 300° couverts par les positions 0 à 1023
 
 Pour passer de l'un à l'autre, il faut connaître deux valeurs par moteur, appelées **calibration** :
 
