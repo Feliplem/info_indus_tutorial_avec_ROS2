@@ -1,4 +1,3 @@
-#include <cmath>
 #include <memory>
 
 #include "five_bars_control/five_bars_control_parameters.hpp"
@@ -35,37 +34,35 @@ private:
   // Convertit une position du stylo en angles moteurs, puis publie la commande
   void onTarget(const PointStamped & msg)
   {
-    const auto q = five_bars_kinematics::inverseKinematics(
-      {msg.point.x, msg.point.y}, geometry_);
-    if (!q) {
-      RCLCPP_WARN(get_logger(), "Cible refusée : point inatteignable");
-      return;
-    }
+    using five_bars_kinematics::TargetStatus;
 
     const auto & lim = params_.limits;
-    const bool q1_ok = q->q1 >= lim.q1[0] && q->q1 <= lim.q1[1];
-    const bool q4_ok = q->q4 >= lim.q4[0] && q->q4 <= lim.q4[1];
-    if (!q1_ok || !q4_ok) {
-      RCLCPP_WARN(
-        get_logger(), "Cible refusée : hors limites (q1=%.3f, q4=%.3f)", q->q1, q->q4);
-      return;
-    }
+    const auto target = five_bars_kinematics::checkTarget(
+      {msg.point.x, msg.point.y}, geometry_,
+      {lim.q1[0], lim.q1[1], lim.q4[0], lim.q4[1], lim.min_a2_a4});
+    const auto & q = target.q;
 
-    // Distance entre les axes A2 et A4 : trop courte, les deux bras se touchent
-    const auto & g = geometry_;
-    const double dx = g.l0 + g.l4 * std::cos(q->q4) - g.l1 * std::cos(q->q1);
-    const double dy = g.l4 * std::sin(q->q4) - g.l1 * std::sin(q->q1);
-    const double a2_a4 = std::hypot(dx, dy);
-    if (a2_a4 < lim.min_a2_a4) {
-      RCLCPP_WARN(
-        get_logger(), "Cible refusée : collision entre les bras (A2A4=%.1f mm)", 1000 * a2_a4);
-      return;
+    switch (target.status) {
+      case TargetStatus::kUnreachable:
+        RCLCPP_WARN(get_logger(), "Cible refusée : point inatteignable");
+        return;
+      case TargetStatus::kOutOfLimits:
+        RCLCPP_WARN(
+          get_logger(), "Cible refusée : hors limites (q1=%.3f, q4=%.3f)", q.q1, q.q4);
+        return;
+      case TargetStatus::kCollision:
+        RCLCPP_WARN(
+          get_logger(), "Cible refusée : collision entre les bras (A2A4=%.1f mm)",
+          1000 * target.a2_a4);
+        return;
+      case TargetStatus::kOk:
+        break;
     }
 
     Float64MultiArray command;
-    command.data = {q->q1, q->q4};
+    command.data = {q.q1, q.q4};
     publisher_->publish(command);
-    RCLCPP_INFO(get_logger(), "Commande : q1=%.3f, q4=%.3f", q->q1, q->q4);
+    RCLCPP_INFO(get_logger(), "Commande : q1=%.3f, q4=%.3f", q.q1, q.q4);
   }
 
   std::shared_ptr<five_bars_control::ParamListener> param_listener_;

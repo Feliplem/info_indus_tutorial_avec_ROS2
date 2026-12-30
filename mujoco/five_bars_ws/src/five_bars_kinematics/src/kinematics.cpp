@@ -85,4 +85,28 @@ std::optional<JointAngles> inverseKinematics(const PenPosition & p, const Geomet
   return q;
 }
 
+TargetCheck checkTarget(const PenPosition & p, const Geometry & geometry, const RobotLimits & limits)
+{
+  const auto q = inverseKinematics(p, geometry);
+  if (!q) {
+    return {TargetStatus::kUnreachable, {}, 0.0};
+  }
+
+  const bool q1_ok = q->q1 >= limits.q1_min && q->q1 <= limits.q1_max;
+  const bool q4_ok = q->q4 >= limits.q4_min && q->q4 <= limits.q4_max;
+  if (!q1_ok || !q4_ok) {
+    return {TargetStatus::kOutOfLimits, *q, 0.0};
+  }
+
+  // Distance entre les axes A2 et A4 : trop courte, les deux bras se touchent
+  const Geometry & g = geometry;
+  const double dx = g.l0 + g.l4 * std::cos(q->q4) - g.l1 * std::cos(q->q1);
+  const double dy = g.l4 * std::sin(q->q4) - g.l1 * std::sin(q->q1);
+  const double a2_a4 = std::hypot(dx, dy);
+  if (a2_a4 < limits.min_a2_a4) {
+    return {TargetStatus::kCollision, *q, a2_a4};
+  }
+  return {TargetStatus::kOk, *q, a2_a4};
+}
+
 }  // namespace five_bars_kinematics

@@ -15,6 +15,7 @@ namespace
 
 using five_bars_kinematics::Geometry;
 using five_bars_kinematics::PenPosition;
+using five_bars_kinematics::RobotLimits;
 
 // Écart maximal entre un point et MGD(MGI(point)) : même tolérance que les tests du projet.
 constexpr double kMaxModelError = 1e-4;  // m
@@ -22,25 +23,23 @@ constexpr double kMaxModelError = 1e-4;  // m
 // Raison du refus d'un point, ou chaîne vide s'il est accepté.
 std::string refusal(const PenPosition & p, const Geometry & g, const RobotLimits & limits)
 {
-  const auto q = five_bars_kinematics::inverseKinematics(p, g);
-  if (!q) {
-    return "point inatteignable";
-  }
-  if (q->q1 < limits.q1_min || q->q1 > limits.q1_max ||
-    q->q4 < limits.q4_min || q->q4 > limits.q4_max)
-  {
-    return "point hors limites";
-  }
+  using five_bars_kinematics::TargetStatus;
 
-  // Même calcul que le nœud de contrôle
-  const double dx = g.l0 + g.l4 * std::cos(q->q4) - g.l1 * std::cos(q->q1);
-  const double dy = g.l4 * std::sin(q->q4) - g.l1 * std::sin(q->q1);
-  if (std::hypot(dx, dy) < limits.min_a2_a4) {
-    return "collision entre les bras";
+  // Mêmes refus que le nœud de contrôle
+  const auto target = five_bars_kinematics::checkTarget(p, g, limits);
+  switch (target.status) {
+    case TargetStatus::kUnreachable:
+      return "point inatteignable";
+    case TargetStatus::kOutOfLimits:
+      return "point hors limites";
+    case TargetStatus::kCollision:
+      return "collision entre les bras";
+    case TargetStatus::kOk:
+      break;
   }
 
   // Les angles du MGI doivent bien ramener le stylo sur le point demandé
-  const auto pen = five_bars_kinematics::forwardKinematics(*q, g);
+  const auto pen = five_bars_kinematics::forwardKinematics(target.q, g);
   if (!pen || std::hypot(pen->x - p.x, pen->y - p.y) > kMaxModelError) {
     return "MGI incohérent";
   }

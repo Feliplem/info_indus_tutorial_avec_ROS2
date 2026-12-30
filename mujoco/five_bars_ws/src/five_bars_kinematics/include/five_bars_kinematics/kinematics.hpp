@@ -60,6 +60,27 @@ std::optional<PenPosition> forwardKinematics(const JointAngles & q, const Geomet
 /// @return std::nullopt si le point n'est pas atteignable.
 std::optional<JointAngles> inverseKinematics(const PenPosition & p, const Geometry & geometry);
 
+/// Limites mécaniques à respecter (voir five_bars_description/config/geometry.yaml).
+struct RobotLimits
+{
+  double q1_min, q1_max;  ///< rad
+  double q4_min, q4_max;  ///< rad
+  double min_a2_a4;       ///< distance minimale entre A2 et A4 (m)
+};
+
+enum class TargetStatus { kOk, kUnreachable, kOutOfLimits, kCollision };
+
+/// Résultat de la vérification d'une position demandée au stylo.
+struct TargetCheck
+{
+  TargetStatus status;
+  JointAngles q;  ///< angles du modèle inverse (sauf si kUnreachable)
+  double a2_a4;   ///< distance entre A2 et A4 (m), calculée si les angles sont permis
+};
+
+/// Vérifie qu'une position est atteignable, dans les limites et sans collision des bras.
+TargetCheck checkTarget(const PenPosition & p, const Geometry & geometry, const RobotLimits & limits);
+
 }  // namespace five_bars_kinematics
 
 #endif  // FIVE_BARS_KINEMATICS__KINEMATICS_HPP_
