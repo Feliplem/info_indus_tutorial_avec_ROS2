@@ -37,6 +37,12 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_control_node test/test_control_node.py
     TIMEOUT 60
     ENV FIVE_BARS_CONTROL_NODE=$<TARGET_FILE:five_bars_control_node>)
+  
+  ament_add_pytest_test(test_draw_node test/test_draw_node.py
+    TIMEOUT 180
+    ENV
+      FIVE_BARS_DRAW_NODE=${CMAKE_CURRENT_BINARY_DIR}/five_bars_draw_node
+      FIVE_BARS_CONTROL_NODE=$<TARGET_FILE:five_bars_control_node>)
 endif()
 
 ament_package()
