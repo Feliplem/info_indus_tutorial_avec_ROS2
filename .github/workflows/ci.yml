@@ -33,8 +33,10 @@ jobs:
         run: |
           mkdir -p test_results
           docker run --rm -v "$PWD/test_results:/ws/test_results" five_bars:ci bash -c '
-            colcon test --event-handlers console_direct+ --return-code-on-test-failure; ret=$?
-            colcon test-result --verbose
+            colcon test --return-code-on-test-failure; ret=$?
+            echo "=== Tests en échec ==="
+            grep -hE "FAILED |\*\*\*" log/latest_test/*/stdout.log | sort -u
+            colcon test-result
             cp build/*/test_results/*/*.xml build/*/pytest.xml /ws/test_results/ 2>/dev/null || true
             exit $ret'
 
