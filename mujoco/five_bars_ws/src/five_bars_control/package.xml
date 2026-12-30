@@ -14,6 +14,7 @@
   <depend>geometry_msgs</depend>
   <depend>five_bars_kinematics</depend>
   <depend>generate_parameter_library</depend>
+  <depend>yaml-cpp</depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>five_bars_description</exec_depend>
   <exec_depend>launch</exec_depend>

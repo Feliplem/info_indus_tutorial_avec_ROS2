@@ -12,6 +12,7 @@ find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(five_bars_kinematics REQUIRED)
 find_package(generate_parameter_library REQUIRED)
+find_package(yaml-cpp REQUIRED)
 
 # Code des paramètres, généré à partir du fichier YAML
 generate_parameter_library(five_bars_control_parameters
@@ -27,9 +28,17 @@ target_link_libraries(five_bars_control_node
   five_bars_kinematics::five_bars_kinematics
   five_bars_control_parameters)
 
+add_executable(five_bars_draw_node
+  src/draw_node.cpp src/drawing_reader.cpp src/drawing_checker.cpp)
+target_compile_features(five_bars_draw_node PUBLIC cxx_std_17)
+target_link_libraries(five_bars_draw_node
+  rclcpp::rclcpp
+  five_bars_kinematics::five_bars_kinematics
+  yaml-cpp::yaml-cpp)
+
 # Installation
-install(TARGETS five_bars_control_node DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+install(TARGETS five_bars_control_node five_bars_draw_node DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch drawings DESTINATION share/${PROJECT_NAME})
 
 # Tests du nœud
 if(BUILD_TESTING)
