@@ -118,8 +118,9 @@ class TestDrawNode(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
-    def drawing(self, points):
-        return self.write(yaml.safe_dump({"points": [list(p) for p in points]}))
+    def drawing(self, points, **settings):
+        """Écrit un dessin ; settings ajoute des réglages (max_spacing, interval)."""
+        return self.write(yaml.safe_dump({"points": [list(p) for p in points], **settings}))
 
     def run_node(self, drawing, spacing=None, interval=FAST, timeout=TIMEOUT):
         """Lance le nœud jusqu'à sa fin ; renvoie son code de retour et ce qu'il a affiché.
@@ -192,6 +193,11 @@ class TestDrawNode(unittest.TestCase):
                 index += 1
             previous = point
         self.assertEqual(index, len(vertices), "dessin incomplet")
+
+    def assert_interval(self, interval):
+        """Chaque message reçu suit le précédent après l'intervalle voulu."""
+        for previous, current in zip(self.times, self.times[1:]):
+            self.assertAlmostEqual(current - previous, interval, delta=JITTER)
 
     # --- Fichier --------------------------------------------------------------------------
 
@@ -287,13 +293,37 @@ class TestDrawNode(unittest.TestCase):
                 self.assert_follows(points, SQUARE, SPACING)
                 self.assertEqual(len(self.commands), len(points),
                                  "le nœud de contrôle a refusé des points")
-                for previous, current in zip(self.times, self.times[1:]):
-                    self.assertAlmostEqual(current - previous, interval, delta=JITTER)
+                self.assert_interval(interval)
 
     def test_bad_interval_is_refused(self):
         for interval in (0.0, -1.0):
             with self.subTest(interval=interval):
                 self.assert_invalid(DRAWINGS / "carre.yaml", "interval", interval=interval)
+
+    # --- Réglages écrits dans le fichier du dessin ----------------------------------------
+
+    def test_settings_from_the_file_are_applied(self):
+        line = LINES["oblique"]
+        path = self.drawing(line, max_spacing=0.005, interval=0.2)
+        points = self.send(path, interval=None)  # aucun réglage en ligne de commande
+        self.assert_follows(points, line, 0.005)
+        self.assert_interval(0.2)
+
+    def test_command_line_overrides_the_file(self):
+        line = LINES["oblique"]
+        path = self.drawing(line, max_spacing=0.005, interval=0.2)
+        points = self.send(path, spacing=0.020, interval=0.1)
+        self.assert_follows(points, line, 0.020)
+        # Avec les 5 mm du fichier, il y aurait au moins 11 points.
+        self.assertLessEqual(len(points), 5)
+        self.assert_interval(0.1)
+
+    def test_bad_setting_in_the_file_is_refused(self):
+        for name, value in (("max_spacing", "abc"), ("max_spacing", 0.0),
+                            ("interval", "abc"), ("interval", -1.0)):
+            with self.subTest(setting=name, value=value):
+                path = self.drawing(LINES["oblique"], **{name: value})
+                self.assert_invalid(path, name, interval=None)
 
 
 if __name__ == "__main__":
