@@ -1,5 +1,8 @@
 # Cercle de rayon 15 mm, centré en (0,05 ; 0,15), discrétisé en 36 segments
 # Points (x, y) en mètres, repère R0. Le stylo ne se lève pas : un seul trait.
+# Réglages facultatifs (sans eux : 0.010 m et 1.0 s)
+max_spacing: 0.010  # m
+interval: 1.0       # s
 points:
   - [0.065, 0.15]
   - [0.06477211629518312, 0.15260472266500394]

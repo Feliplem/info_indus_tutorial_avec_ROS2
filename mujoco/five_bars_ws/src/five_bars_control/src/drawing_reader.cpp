@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <system_error>
 
 #include "drawing.hpp"
@@ -53,9 +54,24 @@ five_bars_kinematics::PenPosition readPoint(const YAML::Node & node, std::size_t
   return {values[0], values[1]};
 }
 
+// Réglage facultatif du fichier.
+std::optional<double> readSetting(const YAML::Node & root, const std::string & name)
+{
+  const YAML::Node node = root[name];
+  if (!node) {
+    return std::nullopt;
+  }
+  // as() rend la valeur de repli (NaN) si ce n'est pas un nombre
+  const double value = node.as<double>(std::numeric_limits<double>::quiet_NaN());
+  if (!std::isfinite(value)) {
+    throw DrawingError(name + " doit être un nombre");
+  }
+  return value;
+}
+
 }  // namespace
 
-Drawing DrawingReader::read(const std::string & path)
+DrawingFile DrawingReader::read(const std::string & path)
 {
   const YAML::Node root = load(path);
   if (!root.IsMap() || !root["points"] || !root["points"].IsSequence() ||
@@ -64,10 +80,12 @@ Drawing DrawingReader::read(const std::string & path)
     throw DrawingError("il faut une liste « points » non vide");
   }
 
-  Drawing drawing;
+  DrawingFile drawing;
   for (const auto & node : root["points"]) {
-    drawing.push_back(readPoint(node, drawing.size() + 1));
+    drawing.points.push_back(readPoint(node, drawing.points.size() + 1));
   }
+  drawing.max_spacing = readSetting(root, "max_spacing");
+  drawing.interval = readSetting(root, "interval");
   return drawing;
 }
 

@@ -12,7 +12,6 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   auto node = std::make_shared<rclcpp::Node>("five_bars_draw");
   const auto path = node->declare_parameter<std::string>("drawing", "");
-  const auto max_spacing = node->declare_parameter<double>("max_spacing", 0.010);
 
   // Géométrie et limites : mêmes paramètres que le nœud de contrôle
   five_bars_control::ParamListener listener(node->get_node_parameters_interface());
@@ -26,8 +25,14 @@ int main(int argc, char ** argv)
   int status = EXIT_SUCCESS;
   try {
     const auto drawing = five_bars_control::DrawingReader::read(path);
+    // Priorité : ligne de commande, puis fichier du dessin, puis valeur par défaut
+    const auto max_spacing = node->declare_parameter<double>("max_spacing", drawing.max_spacing.value_or(0.010));
+    const auto interval = node->declare_parameter<double>("interval", drawing.interval.value_or(1.0));
+    if (!(interval > 0.0)) {  // refuse aussi NaN
+      throw five_bars_control::DrawingError("interval doit être strictement positif");
+    }
     const auto points = five_bars_control::DrawingChecker::check(
-      drawing, geometry, limits, max_spacing);
+      drawing.points, geometry, limits, max_spacing);
     RCLCPP_INFO(node->get_logger(), "Dessin valide : %zu points à envoyer", points.size());
   } catch (const five_bars_control::DrawingError & e) {
     RCLCPP_ERROR(node->get_logger(), "Dessin invalide : %s", e.what());

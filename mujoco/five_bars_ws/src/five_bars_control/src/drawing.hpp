@@ -2,6 +2,7 @@
 #ifndef DRAWING_HPP_
 #define DRAWING_HPP_
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,12 +22,21 @@ public:
   using std::runtime_error::runtime_error;
 };
 
-/// Lit un fichier YAML contenant une clé « points » : une liste de [x, y] en mètres.
+/// Contenu d'un fichier de dessin.
+struct DrawingFile
+{
+  Drawing points;
+  std::optional<double> max_spacing;  ///< m, seulement s'il est écrit dans le fichier
+  std::optional<double> interval;     ///< s, seulement s'il est écrit dans le fichier
+};
+
+/// Lit un fichier YAML : une clé « points » (liste de [x, y] en mètres)
+/// et, si on veut, les réglages « max_spacing » et « interval ».
 class DrawingReader
 {
 public:
   /// @throws DrawingError si le fichier est introuvable ou mal écrit.
-  static Drawing read(const std::string & path);
+  static DrawingFile read(const std::string & path);
 };
 
 /// Découpe le dessin et vérifie que chaque point peut être envoyé au robot.
