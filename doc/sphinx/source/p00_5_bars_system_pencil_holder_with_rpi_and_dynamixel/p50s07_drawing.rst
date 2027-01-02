@@ -554,9 +554,6 @@ Le stylo avance par à-coups, un point à la fois.
    Si ROS2 répond ``Package 'five_bars_control' not found``, le second terminal a été ouvert avant la fin de la compilation.
    Le recharger avec ``source /ws/install/setup.bash``, puis relancer la commande.
 
-.. admonition:: À compléter
-
-   * capture du cercle dessiné en simulation
 
 .. _five_bars_drawing_create:
 
