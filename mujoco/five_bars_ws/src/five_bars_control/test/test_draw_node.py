@@ -6,8 +6,9 @@ Ce que les tests attendent du nœud :
 - exécutable five_bars_draw_node ;
 - paramètres geometry et limits (comme five_bars_control), drawing (chemin du fichier),
   max_spacing (m, 0.010 par défaut) et interval (s, 1.0 par défaut) ;
-- il attend un abonné, publie le premier point un intervalle plus tard, puis un point par
-  intervalle, et se termine avec le code 0 ;
+- il attend d'être relié aux nœuds de la liste wait_for (five_bars_control par défaut) ;
+- il publie le premier point un intervalle plus tard, puis un point par intervalle, et se
+  termine avec le code 0 ;
 - un refus donne un code différent de 0, « Dessin invalide » et la raison, sans rien publier ;
 - pour chaque point : inatteignable, hors limites, collision, puis MGI incohérent.
 """
@@ -125,15 +126,18 @@ class TestDrawNode(unittest.TestCase):
         """Écrit un dessin ; settings ajoute des réglages (max_spacing, interval)."""
         return self.write(yaml.safe_dump({"points": [list(p) for p in points], **settings}))
 
-    def run_node(self, drawing, spacing=None, interval=FAST, timeout=TIMEOUT):
+    def run_node(self, drawing, spacing=None, interval=FAST, timeout=TIMEOUT,
+                 wait_for=("test_draw_node",)):
         """Lance le nœud jusqu'à sa fin ; renvoie son code de retour et ce qu'il a affiché.
 
         spacing ou interval à None : le paramètre n'est pas donné (valeur par défaut).
+        wait_for : nœuds qui doivent recevoir tous les points.
         """
         executable = os.environ["FIVE_BARS_DRAW_NODE"]
         self.assertTrue(os.path.isfile(executable), "five_bars_draw_node absent : code à écrire")
         command = [executable, "--ros-args", "--params-file", str(self.params_file),
-                   "-p", f"drawing:={drawing}"]
+                   "-p", f"drawing:={drawing}",
+                   "-p", f"wait_for:=[{', '.join(wait_for)}]"]
         if spacing is not None:
             command += ["-p", f"max_spacing:={spacing}"]
         if interval is not None:
@@ -299,7 +303,8 @@ class TestDrawNode(unittest.TestCase):
 
         for name, option, interval in (("par défaut", None, 1.0), ("0,2 s", 0.2, 0.2)):
             with self.subTest(interval=name):
-                points = self.send(DRAWINGS / "carre.yaml", interval=option)
+                points = self.send(DRAWINGS / "carre.yaml", interval=option,
+                                   wait_for=("test_draw_node", "five_bars_control"))
                 self.assert_follows(points, SQUARE, SPACING)
                 self.assertEqual(len(self.commands), len(points),
                                  "le nœud de contrôle a refusé des points")
