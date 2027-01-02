@@ -126,7 +126,7 @@ Vérification des limites des moteurs
 
 * Le MGI reste un calcul géométrique : il indique si les barres peuvent atteindre un point.
 * Le nœud distingue ainsi un point « inatteignable » d'un point « hors limites » (voir :ref:`five_bars_ros2_package`).
-* En contrepartie, un programme qui utilise le MGI sans le nœud doit vérifier les limites lui-même.
+* En contrepartie, un programme qui utilise le MGI sans le nœud doit vérifier les limites lui-même, avec la fonction ``checkTarget``.
 
 Les débattements des moteurs sont écrits en radians dans ``five_bars_description/config/geometry.yaml`` :
 
@@ -136,17 +136,21 @@ Les débattements des moteurs sont écrits en radians dans ``five_bars_descripti
    :end-before: min_a2_a4
 
 Au démarrage, le nœud reçoit ces valeurs comme paramètres : ``limits.q1`` et ``limits.q4``, chacun sous la forme ``[minimum, maximum]``.
-Pour chaque position demandée, il compare ensuite les angles calculés par le MGI à ces bornes :
+Pour chaque position demandée, la fonction ``checkTarget`` de ``five_bars_kinematics``, appelée par le nœud, compare ensuite les angles calculés par le MGI à ces bornes :
 
-.. literalinclude:: ../../../../mujoco/five_bars_ws/src/five_bars_control/src/five_bars_control_node.cpp
+.. literalinclude:: ../../../../mujoco/five_bars_ws/src/five_bars_kinematics/src/kinematics.cpp
    :language: cpp
-   :start-at: const auto & lim
+   :start-at: const bool q1_ok
    :end-before: // Distance entre les axes A2 et A4
-   :dedent: 4
-   :caption: Contrôle des limites dans la fonction ``onTarget`` du nœud
+   :dedent: 2
+   :caption: Contrôle des limites dans la fonction ``checkTarget``
 
 * ``q1_ok`` et ``q4_ok`` sont vrais si l'angle est compris entre son minimum et son maximum, bornes incluses.
-* Si l'un des deux est faux, le nœud affiche un avertissement et s'arrête avec ``return``, avant la publication : les moteurs ne reçoivent rien.
+* Si l'un des deux est faux, ``checkTarget`` renvoie ``kOutOfLimits`` : le nœud affiche un avertissement et s'arrête avec ``return``, avant la publication : les moteurs ne reçoivent rien.
+
+.. note::
+
+   Ce contrôle était écrit dans la fonction ``onTarget`` du nœud. Il a été déplacé dans ``checkTarget`` lors de la création du nœud de dessin, qui l'utilise aussi (voir :ref:`five_bars_drawing`). Son résultat n'a pas changé.
 
 Deux tests couvrent cette règle : ``DrawingTargetsRespectJointLimits`` pour la zone de dessin et ``test_target_outside_joint_limits_is_refused`` pour le nœud.
 

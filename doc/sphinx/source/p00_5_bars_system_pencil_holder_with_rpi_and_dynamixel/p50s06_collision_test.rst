@@ -215,18 +215,22 @@ Pour vérifier que le nœud reçoit la valeur, on le lance dans un terminal du c
 Contrôle de la distance
 =======================
 
-Le contrôle est placé dans la fonction ``onTarget`` de ``five_bars_control_node.cpp``, après celui des limites des moteurs et **avant l'envoi de la commande** :
+Le contrôle est placé dans la fonction ``checkTarget`` de ``five_bars_kinematics/src/kinematics.cpp``, après celui des limites des moteurs. Le nœud l'appelle au début de ``onTarget``, **avant l'envoi de la commande** :
 
-.. literalinclude:: ../../../../mujoco/five_bars_ws/src/five_bars_control/src/five_bars_control_node.cpp
+.. literalinclude:: ../../../../mujoco/five_bars_ws/src/five_bars_kinematics/src/kinematics.cpp
    :language: cpp
    :start-at: // Distance entre les axes A2 et A4
-   :end-before: Float64MultiArray command;
-   :dedent: 4
-   :emphasize-lines: 6-10
+   :end-before: return {TargetStatus::kOk
+   :dedent: 2
+   :emphasize-lines: 6-8
 
 * ``dx`` et ``dy`` sont les écarts entre :math:`A_4` et :math:`A_2`, calculés avec :math:`A_2 = (l_1\cos q_1 ;\ l_1\sin q_1)` et :math:`A_4 = (l_0 + l_4\cos q_4 ;\ l_4\sin q_4)`.
 * ``std::hypot(dx, dy)`` donne la distance :math:`\sqrt{dx^2 + dy^2}`.
-* Si elle est trop courte, le nœud affiche la raison et s'arrête avec ``return`` : les moteurs ne reçoivent rien.
+* Si elle est trop courte, ``checkTarget`` renvoie ``kCollision`` : le nœud affiche la raison et s'arrête avec ``return`` : les moteurs ne reçoivent rien.
+
+.. note::
+
+   Ce contrôle était écrit directement dans ``onTarget``. Il a été déplacé dans ``checkTarget`` lors de la création du nœud de dessin, qui l'utilise aussi (voir :ref:`five_bars_drawing`). Son résultat n'a pas changé.
 
 **********************
 Résultats et analyse

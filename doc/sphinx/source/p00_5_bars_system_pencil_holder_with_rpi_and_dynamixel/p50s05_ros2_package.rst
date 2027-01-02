@@ -526,3 +526,12 @@ Désormais, le nœud vérifie aussi que les deux bras ne se touchent pas.
 Il refuse toute position pour laquelle les axes :math:`A_2` et :math:`A_4` seraient à moins de 35 mm l'un de l'autre, affiche ``Cible refusée : collision entre les bras`` et n'envoie rien aux moteurs.
 
 Ce contrôle et son test sont présentés dans la page :ref:`five_bars_collision_test`.
+
+****************************
+Évolution : nœud de dessin
+****************************
+
+Le package contient maintenant un second nœud, ``five_bars_draw``, qui lit un dessin et envoie ses points au nœud de contrôle (voir :ref:`five_bars_drawing`).
+
+Pour que les deux nœuds fassent les mêmes vérifications, celles de ``onTarget`` ont été déplacées dans la fonction ``checkTarget`` de ``five_bars_kinematics/src/kinematics.cpp``.
+Le code de ``onTarget`` montré plus haut est donc l'ancienne version. Les réponses du nœud n'ont pas changé.
