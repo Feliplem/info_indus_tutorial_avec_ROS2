@@ -10,6 +10,7 @@ Conventions (voir five_bars_description/config/geometry.yaml) :
 from __future__ import annotations
 
 import os
+import math
 from dataclasses import dataclass
 
 import mujoco
@@ -75,6 +76,8 @@ class FiveBarsSim:
 
     #: vitesse maximale des servos (rad/s) — AX-12A à vide : 59 tr/min ≈ 6.2 rad/s
     DEFAULT_MAX_SPEED = 6.0
+    #: plus grand pas des moteurs pour lequel on calcule la fermeture (rad)
+    MAX_CLOSURE_STEP = 0.05
 
     def __init__(self, model_path: str | None = None, max_speed: float | None = DEFAULT_MAX_SPEED):
         """max_speed : limitation de vitesse de la consigne (rad/s), None pour un échelon brut."""
@@ -200,36 +203,49 @@ class FiveBarsSim:
                       tol: float = 1e-10, max_iter: int = 50) -> bool:
         """Résout la fermeture de chaîne : (q1, q4) imposés, calcule les pivots passifs.
 
+        Part de la configuration courante et avance jusqu'à (q1, q4) par pas de
+        MAX_CLOSURE_STEP au plus : avec un grand saut, le calcul peut refermer les
+        avant-bras du mauvais côté. Modifie data.qpos et met les vitesses à zéro.
+        Renvoie True si convergé ; s'arrête au premier pas où la chaîne ne se ferme pas.
+        """
+        d = self.data
+        adr = [self._qadr[j] for j in ACTUATED_JOINTS]
+        start = self.actuated_positions()
+        goal = np.array([start[0] if q1 is None else q1, start[1] if q4 is None else q4])
+        steps = max(1, math.ceil(np.max(np.abs(goal - start)) / self.MAX_CLOSURE_STEP))
+        ok = False
+        for k in range(1, steps + 1):
+            d.qpos[adr] = goal if k == steps else start + (goal - start) * k / steps
+            ok = self._close_chain(tol, max_iter)
+            if not ok:
+                break
+        d.qvel[:] = 0.0
+        mujoco.mj_forward(self.model, d)
+        return ok
+
+    def _close_chain(self, tol: float, max_iter: int) -> bool:
+        """Calcule les pivots passifs, moteurs fixes. Renvoie True si convergé.
+
         Méthode de Newton (moindres carrés) sur les angles passifs, en utilisant le
         modèle MuJoCo pour la cinématique des sites A3 (positions + jacobiennes).
-        Part de la configuration courante (garde donc la branche d'assemblage).
-        Modifie data.qpos et met les vitesses à zéro. Renvoie True si convergé.
         """
         m, d = self.model, self.data
-        if q1 is not None:
-            d.qpos[self._qadr["joint_q1"]] = q1
-        if q4 is not None:
-            d.qpos[self._qadr["joint_q4"]] = q4
         cols = [self._dadr[j] for j in PASSIVE_JOINTS]
         qcols = [self._qadr[j] for j in PASSIVE_JOINTS]
         jac2 = np.zeros((3, m.nv))
         jac3 = np.zeros((3, m.nv))
-        ok = False
         for _ in range(max_iter):
             mujoco.mj_kinematics(m, d)
             mujoco.mj_comPos(m, d)
             err = d.site_xpos[self._s2] - d.site_xpos[self._s3]
             if np.linalg.norm(err) < tol:
-                ok = True
-                break
+                return True
             mujoco.mj_jacSite(m, d, jac2, None, self._s2)
             mujoco.mj_jacSite(m, d, jac3, None, self._s3)
             j = (jac2 - jac3)[:2, cols]  # mécanisme plan : x, y
             dq, *_ = np.linalg.lstsq(j, -err[:2], rcond=None)
             d.qpos[qcols] += dq
-        d.qvel[:] = 0.0
-        mujoco.mj_forward(m, d)
-        return ok
+        return False
 
     def closure_velocities(self, dq1: float, dq4: float) -> tuple[float, float]:
         """Vitesses des pivots passifs (joint_A2, joint_A4) compatibles avec la fermeture.
