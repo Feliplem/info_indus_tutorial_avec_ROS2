@@ -32,7 +32,8 @@ os.environ["ROS_AUTOMATIC_DISCOVERY_RANGE"] = "LOCALHOST"
 DRAWINGS = Path(__file__).resolve().parents[1] / "drawings"
 TIMEOUT = 60.0      # s
 FAST = 0.1          # s, intervalle des tests qui ne mesurent pas le rythme
-JITTER = 0.020      # s, écart admis sur chaque intervalle
+JITTER = 0.020      # s, écart admis sur chaque intervalle entre deux envois
+RECEPTION_TOL = 0.2  # s, écart admis sur la durée totale mesurée à la réception
 SPACING = 0.010     # m, espacement maximal par défaut
 NO_SPLIT = 1.0      # m, aucun segment n'est découpé
 READ_TOL = 1e-12    # m
@@ -86,7 +87,8 @@ class TestDrawNode(unittest.TestCase):
 
         rclpy.init()
         cls.node = rclpy.create_node("test_draw_node")
-        cls.targets, cls.times, cls.commands = [], [], []
+        cls.targets, cls.commands = [], []
+        cls.sent, cls.received = [], []  # heures d'envoi et de réception (s)
         cls.node.create_subscription(PointStamped, "/five_bars/pen_target", cls.on_target, 1000)
         cls.node.create_subscription(
             Float64MultiArray, "/forward_position_controller/commands",
@@ -100,7 +102,8 @@ class TestDrawNode(unittest.TestCase):
 
     @classmethod
     def on_target(cls, msg):
-        cls.times.append(time.monotonic())
+        cls.received.append(time.monotonic())
+        cls.sent.append(msg.header.stamp.sec + 1e-9 * msg.header.stamp.nanosec)
         cls.targets.append((msg.point.x, msg.point.y))
 
     # --- Outils ---------------------------------------------------------------------------
@@ -138,7 +141,8 @@ class TestDrawNode(unittest.TestCase):
 
         self.spin(0.3)  # laisse arriver les messages du lancement précédent
         self.targets.clear()
-        self.times.clear()
+        self.sent.clear()
+        self.received.clear()
         self.commands.clear()
         with tempfile.TemporaryFile("w+", encoding="utf-8") as output:
             process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
@@ -195,9 +199,15 @@ class TestDrawNode(unittest.TestCase):
         self.assertEqual(index, len(vertices), "dessin incomplet")
 
     def assert_interval(self, interval):
-        """Chaque message reçu suit le précédent après l'intervalle voulu."""
-        for previous, current in zip(self.times, self.times[1:]):
+        """Chaque message est envoyé un intervalle après le précédent.
+
+        L'heure d'envoi est écrite par le nœud dans le message : elle ne dépend pas du
+        retard du test. La durée totale à la réception confirme que cette heure est vraie.
+        """
+        for previous, current in zip(self.sent, self.sent[1:]):
             self.assertAlmostEqual(current - previous, interval, delta=JITTER)
+        self.assertAlmostEqual(self.received[-1] - self.received[0],
+                               (len(self.received) - 1) * interval, delta=RECEPTION_TOL)
 
     # --- Fichier --------------------------------------------------------------------------
 
