@@ -33,6 +33,7 @@ add_executable(five_bars_draw_node
 target_compile_features(five_bars_draw_node PUBLIC cxx_std_17)
 target_link_libraries(five_bars_draw_node
   rclcpp::rclcpp
+  ${geometry_msgs_TARGETS}
   five_bars_kinematics::five_bars_kinematics
   yaml-cpp::yaml-cpp
   five_bars_control_parameters)
