@@ -36,6 +36,18 @@ class TestFiveBarsSim(unittest.TestCase):
         for j, v in kin.joint_positions().items():
             self.assertAlmostEqual(v, dyn[j], delta=1e-5, msg=j)
 
+    def test_closure_after_a_large_jump_matches_dynamic_simulation(self):
+        # Angles (degrés) pour lesquels un saut depuis le repos refermait la chaîne à l'envers.
+        for q1, q4 in [(110, 20), (140, 50), (150, 70), (160, 70)]:
+            with self.subTest(q1=q1, q4=q4):
+                angles = np.radians([q1, q4])
+                self.sim.reset()
+                self.assertTrue(self.sim.settle(*angles))
+                kin = FiveBarsSim(self.sim.model_path)
+                self.assertTrue(kin.solve_closure(*angles))
+                np.testing.assert_allclose(
+                    kin.pen_position(), self.sim.pen_position(), atol=1e-4)
+
     def test_unreachable_configuration_is_reported(self):
         kin = FiveBarsSim(self.sim.model_path)
         # bras croisés : A2 et A4 quasi confondus, |A2A4| < |l2 - l3| -> fermeture impossible
