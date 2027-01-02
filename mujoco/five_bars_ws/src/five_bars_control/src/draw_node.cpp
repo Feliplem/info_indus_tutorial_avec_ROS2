@@ -1,8 +1,10 @@
 // Nœud de dessin : lit le fichier, vérifie tout le dessin, puis envoie les points un par un.
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "drawing.hpp"
 #include "five_bars_control/five_bars_control_parameters.hpp"
@@ -43,6 +45,10 @@ public:
     const Drawing points = check(drawing.points, max_spacing);
     RCLCPP_INFO(
       get_logger(), "Dessin valide : %zu points, un toutes les %.2f s", points.size(), interval);
+
+    // Nœuds qui doivent recevoir tous les points
+    const std::vector<std::string> default_names{"five_bars_control"};
+    waitForSubscribers(declare_parameter<std::vector<std::string>>("wait_for", default_names));
     send(points, interval);
   }
 
@@ -59,15 +65,33 @@ private:
       {lim.q1[0], lim.q1[1], lim.q4[0], lim.q4[1], lim.min_a2_a4}, max_spacing);
   }
 
+  // Attend d'être relié à tous les nœuds nommés : un point envoyé avant serait perdu.
+  void waitForSubscribers(const std::vector<std::string> & names)
+  {
+    RCLCPP_INFO(get_logger(), "En attente du nœud de contrôle...");
+    while (rclcpp::ok() && !isLinkedTo(names)) {
+      rclcpp::sleep_for(100ms);
+    }
+  }
+
+  bool isLinkedTo(const std::vector<std::string> & names) const
+  {
+    const auto subscribers = get_subscriptions_info_by_topic(publisher_->get_topic_name());
+    for (const auto & name : names) {
+      const bool found = std::any_of(
+        subscribers.begin(), subscribers.end(),
+        [&name](const auto & subscriber) {return subscriber.node_name() == name;});
+      if (!found) {
+        return false;
+      }
+    }
+    // Un abonné visible sur le réseau n'est pas forcément déjà relié
+    return publisher_->get_subscription_count() >= subscribers.size();
+  }
+
   // Publie un point par intervalle.
   void send(const Drawing & points, double interval)
   {
-    // Sans abonné, les points seraient perdus
-    RCLCPP_INFO(get_logger(), "En attente du nœud de contrôle...");
-    while (rclcpp::ok() && publisher_->get_subscription_count() == 0) {
-      rclcpp::sleep_for(100ms);
-    }
-
     const auto period = std::chrono::duration_cast<std::chrono::nanoseconds>(
       std::chrono::duration<double>(interval));
     // Dates absolues : le temps passé à publier ne s'ajoute pas à l'intervalle.
